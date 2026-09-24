@@ -1,98 +1,450 @@
+```html
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Rent-A-Klik MNL API Test</title>
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+  <title>Rent-A-Klik MNL</title>
 
   <style>
+    * {
+      box-sizing: border-box;
+    }
+
     body {
+      margin: 0;
+      padding: 30px 15px;
       font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: auto;
+      background: white;
+      padding: 30px;
+      border-radius: 16px;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.08);
+    }
+
+    h1 {
       text-align: center;
-      padding: 50px;
+      margin-bottom: 5px;
     }
 
-    button {
-      padding: 12px 25px;
-      font-size: 16px;
-      cursor: pointer;
+    .subtitle {
+      text-align: center;
+      color: #777;
+      margin-bottom: 30px;
     }
 
-    #result {
-      margin-top: 25px;
-      padding: 20px;
+    .status {
+      padding: 15px;
       border-radius: 10px;
-      background: #f1f1f1;
-      white-space: pre-wrap;
+      background: #eee;
+      margin-bottom: 20px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .section {
+      margin-top: 25px;
+    }
+
+    .section h2 {
+      font-size: 20px;
+      border-bottom: 1px solid #ddd;
+      padding-bottom: 8px;
+    }
+
+    .item {
+      background: #f8f8f8;
+      padding: 15px;
+      margin: 10px 0;
+      border-radius: 10px;
+    }
+
+    .price {
+      margin-top: 6px;
+      color: #555;
+    }
+
+    .error {
+      color: #b00020;
+      background: #ffeaea;
+      padding: 15px;
+      border-radius: 10px;
     }
   </style>
 </head>
 
 <body>
 
+<div class="container">
+
   <h1>Rent-A-Klik MNL</h1>
 
-  <p>Testing connection to Apps Script...</p>
-
-  <button onclick="testAPI()">
-    TEST API
-  </button>
-
-  <div id="result">
-    Waiting for test...
+  <div class="subtitle">
+    API Connection Test
   </div>
 
+  <div id="status" class="status">
+    Connecting to Rent-A-Klik MNL...
+  </div>
 
-  <script>
+  <div id="content"></div>
 
-    const API_URL =
-      "https://script.google.com/macros/s/AKfycbw3Q6h07aqxKEhpIZu_9zHPmHLLCTIUDtPpxoTOcf3lGn6WFrKLOdh_URBS0-2KXO0/exec";
-
-
-    async function testAPI() {
-
-      const result =
-        document.getElementById("result");
-
-      result.innerText =
-        "Testing connection...";
+</div>
 
 
-      try {
+<script>
 
-        const response = await fetch(API_URL, {
-
-          method: "POST",
-
-          headers: {
-            "Content-Type": "text/plain;charset=utf-8"
-          },
-
-          body: JSON.stringify({
-            test: "Rent-A-Klik MNL",
-            message: "Hello from GitHub Pages"
-          })
-
-        });
+const API_URL =
+  "https://script.google.com/macros/s/AKfycbw3Q6h07aqxKEhpIZu_9zHPmHLLCTIUDtPpxoTOcf3lGn6WFrKLOdh_URBS0-2KXO0/exec";
 
 
-        const data = await response.json();
+/*
+==================================================
+JSONP REQUEST
+==================================================
+*/
 
+function apiRequest(action, callback) {
 
-        result.innerText =
-          JSON.stringify(data, null, 2);
+  const callbackName =
+    "rentAKlikCallback_" +
+    Date.now();
 
+  window[callbackName] = function(data) {
 
-      } catch (error) {
+    try {
+      callback(data);
+    } finally {
 
-        result.innerText =
-          "ERROR:\n\n" + error.message;
+      delete window[callbackName];
 
-        console.error(error);
-
+      if (script.parentNode) {
+        script.parentNode.removeChild(script);
       }
 
     }
 
-  </script>
+  };
+
+
+  const script =
+    document.createElement("script");
+
+
+  script.src =
+    API_URL +
+    "?api=1" +
+    "&action=" +
+    encodeURIComponent(action) +
+    "&callback=" +
+    callbackName;
+
+
+  script.onerror = function() {
+
+    callback({
+      success: false,
+      error: "Unable to connect to Apps Script."
+    });
+
+    delete window[callbackName];
+
+    if (script.parentNode) {
+      script.parentNode.removeChild(script);
+    }
+
+  };
+
+
+  document.body.appendChild(script);
+
+}
+
+
+/*
+==================================================
+START TEST
+==================================================
+*/
+
+function startTest() {
+
+  const status =
+    document.getElementById("status");
+
+  status.innerText =
+    "Connected! Loading system data...";
+
+
+  apiRequest(
+    "getCameras",
+    function(cameraResponse) {
+
+      if (!cameraResponse.success) {
+        showError(cameraResponse);
+        return;
+      }
+
+
+      apiRequest(
+        "getCameraPrices",
+        function(priceResponse) {
+
+          if (!priceResponse.success) {
+            showError(priceResponse);
+            return;
+          }
+
+
+          apiRequest(
+            "getCouriers",
+            function(courierResponse) {
+
+              if (!courierResponse.success) {
+                showError(courierResponse);
+                return;
+              }
+
+
+              apiRequest(
+                "getPaymentSettings",
+                function(paymentResponse) {
+
+                  if (!paymentResponse.success) {
+                    showError(paymentResponse);
+                    return;
+                  }
+
+
+                  displayResults(
+                    cameraResponse,
+                    priceResponse,
+                    courierResponse,
+                    paymentResponse
+                  );
+
+                }
+              );
+
+            }
+          );
+
+        }
+      );
+
+    }
+  );
+
+}
+
+
+/*
+==================================================
+DISPLAY RESULTS
+==================================================
+*/
+
+function displayResults(
+  cameraResponse,
+  priceResponse,
+  courierResponse,
+  paymentResponse
+) {
+
+  const status =
+    document.getElementById("status");
+
+  const content =
+    document.getElementById("content");
+
+
+  status.innerText =
+    "✅ API CONNECTION SUCCESSFUL";
+
+
+  status.style.background =
+    "#e7f7e7";
+
+
+  /*
+  ================================
+  CAMERAS
+  ================================
+  */
+
+  let html = `
+    <div class="section">
+
+      <h2>📷 Cameras</h2>
+  `;
+
+
+  cameraResponse.data.forEach(
+    function(camera) {
+
+      const price =
+        priceResponse.data[camera];
+
+
+      html += `
+        <div class="item">
+
+          <strong>
+            ${camera}
+          </strong>
+
+          <div class="price">
+
+            1–3 days:
+            ₱${price.rate1to3}/day
+
+            <br>
+
+            4+ days:
+            ₱${price.rate4plus}/day
+
+            <br>
+
+            Out-of-country:
+            +₱${price.outOfCountry}/day
+
+          </div>
+
+        </div>
+      `;
+
+    }
+  );
+
+
+  html += `
+    </div>
+  `;
+
+
+  /*
+  ================================
+  COURIERS
+  ================================
+  */
+
+  html += `
+    <div class="section">
+
+      <h2>🚚 Couriers</h2>
+  `;
+
+
+  courierResponse.data.forEach(
+    function(courier) {
+
+      html += `
+        <div class="item">
+          ${courier}
+        </div>
+      `;
+
+    }
+  );
+
+
+  html += `
+    </div>
+  `;
+
+
+  /*
+  ================================
+  PAYMENT
+  ================================
+  */
+
+  html += `
+    <div class="section">
+
+      <h2>💳 Payment</h2>
+
+      <div class="item">
+
+        <strong>
+          Method:
+        </strong>
+
+        ${paymentResponse.data.paymentMethod}
+
+        <br><br>
+
+        <strong>
+          Security Deposit:
+        </strong>
+
+        ₱${paymentResponse.data.securityDeposit}
+
+      </div>
+
+    </div>
+  `;
+
+
+  content.innerHTML =
+    html;
+
+}
+
+
+/*
+==================================================
+ERROR
+==================================================
+*/
+
+function showError(response) {
+
+  const status =
+    document.getElementById("status");
+
+  const content =
+    document.getElementById("content");
+
+
+  status.innerText =
+    "❌ API CONNECTION ERROR";
+
+
+  content.innerHTML = `
+    <div class="error">
+
+      <strong>
+        Error:
+      </strong>
+
+      ${response.error || "Unknown error"}
+
+    </div>
+  `;
+
+}
+
+
+/*
+==================================================
+RUN
+==================================================
+*/
+
+startTest();
+
+</script>
 
 </body>
 </html>
+```
